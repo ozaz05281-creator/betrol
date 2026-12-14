@@ -993,3 +993,50 @@ a.search-btn { text-decoration: none; display: inline-flex; align-items: center;
 
 /* رابط صاحب الطرمبة في لوحة الإدارة */
 .simple-item .muted [dir="ltr"] { unicode-bidi: embed; font-weight: 700; color: #0b5d3b; }
+
+/* ---------- Owner/admin forms: clean RTL mobile layout ---------- */
+.field-group { display: flex; flex-direction: column; gap: 6px; margin-top: 14px; }
+.field-group > label {
+  display: block; font-weight: 700; color: var(--green-deep); line-height: 1.5;
+}
+.field-group select, .field-group input,
+.owner-fuel select, .owner-fuel input {
+  font: inherit; width: 100%; min-height: 48px;
+  border: 1.5px solid var(--line); border-radius: 12px;
+  padding: 12px 14px; background: #fff; color: var(--ink);
+}
+.field-group select:focus, .field-group input:focus,
+.owner-fuel select:focus, .owner-fuel input:focus {
+  outline: 2px solid var(--green); outline-offset: 1px; border-color: var(--green);
+}
+.operating-group { margin-top: 16px; }
+.owner-fuel {
+  margin-top: 16px; border: 1.5px solid var(--line); border-radius: 14px;
+  background: var(--mint-soft); padding: 14px 16px 16px;
+}
+.owner-fuel h3 { margin: 0; font-size: 1.1rem; }
+.owner-fuel .field-group:first-of-type { margin-top: 10px; }
+.price-row { display: flex; gap: 10px; align-items: stretch; }
+.price-row input { flex: 1 1 auto; min-width: 0; }
+.price-save-btn { flex: 0 0 auto; min-height: 48px; white-space: nowrap; }
+.form .search-btn.action-main, .form .secondary-btn { min-height: 48px; }
+@media (max-width: 420px) {
+  .panel { padding: 16px 14px; }
+  .price-row { flex-direction: column; }
+  .price-save-btn { width: 100%; }
+  .action-row .action-main, .action-row .secondary-btn { flex: 1 1 100%; }
+  .simple-item { flex-direction: column; }
+  .simple-item .action-row { width: 100%; }
+}
+
+/* قسم حساب صاحب الطرمبة داخل نموذج الإدارة */
+.owner-account-box {
+  border: 1.5px solid var(--line); border-radius: 14px;
+  background: var(--mint-soft); padding: 14px 16px 16px;
+  display: flex; flex-direction: column; gap: 14px;
+}
+.owner-account-box h3 { margin: 0; font-size: 1.1rem; color: var(--green-deep); }
+.owner-account-box .muted { margin: 0; }
+.owner-account-box .secondary-btn { min-height: 48px; }
+.owner-account-box .secondary-btn:disabled { opacity: .6; }
+.owner-account-error { color: var(--red); font-weight: 700; }

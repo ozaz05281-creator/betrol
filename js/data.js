@@ -267,16 +267,54 @@ var BatroliData = {
     if (!res.ok) throw new Error(data.error_description || data.msg || 'بيانات الدخول ما صحيحة');
     return BatroliData.setSession(data);
   },
-  signUp: async function (email, password, name) {
+  // إنشاء حساب صاحب طرمبة — من لوحة الإدارة بس، ما في تسجيل عام.
+  // مهم: ما بنحفظ الجلسة الراجعة هنا أبداً، عشان جلسة الأدمن ما تتبدل
+  // بجلسة صاحب الطرمبة الجديد. بناخد معرّف المستخدم بس وبنربطه بالطرمبة.
+  createOwnerAccount: async function (email, password, name) {
     var res = await fetch(BATROLI_CONFIG.url + '/auth/v1/signup', {
       method: 'POST',
       headers: { apikey: BATROLI_CONFIG.publishableKey, 'Content-Type': 'application/json' },
       body: JSON.stringify({ email: email, password: password, data: { name: name || '' } })
     });
     var data = await res.json().catch(function () { return {}; });
-    if (!res.ok) throw new Error(data.error_description || data.msg || 'ما قدرنا نعمل الحساب');
-    if (data.access_token) BatroliData.setSession(data);
-    return data;
+    if (!res.ok) {
+      var raw = String(data.error_description || data.msg || data.message || '');
+      if (/already registered|already exists|user already/i.test(raw)) {
+        throw new Error('الحساب ده موجود أصلاً. اختر صاحبه من قائمة «صاحب الطرمبة» فوق بدل إنشاء حساب جديد.');
+      }
+      if (/password/i.test(raw)) {
+        throw new Error('كلمة المرور ضعيفة أو قصيرة — اختر كلمة مرور أطول (٦ حروف على الأقل).');
+      }
+      if (/invalid.*email|email.*invalid/i.test(raw)) {
+        throw new Error('البريد الإلكتروني ما صحيح، تأكد منه.');
+      }
+      if (/rate limit|too many/i.test(raw)) {
+        throw new Error('محاولات كتيرة في وقت قصير، استنى شوية وحاول تاني.');
+      }
+      throw new Error(raw || 'ما قدرنا نعمل حساب صاحب الطرمبة');
+    }
+    // Supabase بيرجع جلسة فيها user لو تأكيد البريد مقفول،
+    // وبيرجع user براهو لو التأكيد مفعّل ولسه ما اتأكد.
+    var user = data.user || data;
+    // حساب موجود أصلاً: Supabase بيخفي ده ويرجع user من غير identities
+    if (user && Array.isArray(user.identities) && user.identities.length === 0) {
+      throw new Error('الحساب ده موجود أصلاً. اختر صاحبه من قائمة «صاحب الطرمبة» فوق بدل إنشاء حساب جديد.');
+    }
+    if (!user || !user.id) throw new Error('اتعمل الطلب لكن ما رجع معرّف الحساب، حاول تاني.');
+    return {
+      userId: user.id,
+      email: email,
+      // لو ما في جلسة راجعة معناها تأكيد البريد مفعّل في Supabase،
+      // وصاحب الطرمبة لازم يأكد بريده قبل أول دخول
+      needsConfirmation: !data.access_token
+    };
+  },
+  setStationOwner: async function (stationId, ownerId) {
+    await BatroliData.request(
+      '/rest/v1/stations?id=eq.' + encodeURIComponent(stationId), {
+        method: 'PATCH', headers: { Prefer: 'return=minimal' },
+        body: JSON.stringify({ owner_id: ownerId || null })
+      });
   },
   signOut: async function () {
     try { await BatroliData.request('/auth/v1/logout', { method: 'POST' }); } catch (e) {}

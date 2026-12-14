@@ -2,13 +2,16 @@
 // بترولي — منطق التطبيق بجافاسكربت عادي
 // الصفحات: الرئيسية #/ ، الطرمبات #/stations ، الخريطة #/map
 // عن بترولي #/about ، تفاصيل طرمبة #/station/ID
-// الإدارة #/admin وصاحب الطرمبة #/owner/<slug> — روابط مباشرة بس،
+// الإدارة #/admin وصاحب الطرمبة #/<slug> (و#/owner/<slug> لسه شغال) — روابط مباشرة بس،
 // ما ظاهرين في واجهة التطبيق.
 // البيانات حقيقية من Supabase (js/config.js + js/data.js).
-// تسجيل الدخول #/login مخفي، للوحة الإدارة وصاحب الطرمبة بس.
+// دخول الإدارة #/admin ببريد الإدارة الرئيسي بس ومن غير إنشاء حساب.
+// دخول أصحاب الطرمبات #/login مخفي ودخول بس — ما في تسجيل عام.
+// حساب صاحب الطرمبة وكلمة مروره بيتنشئوا من لوحة الإدارة بس.
 // ============================================================
 
 // ---------- الحالة العامة ----------
+var ADMIN_EMAIL = 'bdalzyzalamam744@gmail.com';
 var state = {
   stations: [], loading: true, loadError: '', profile: null,
   profiles: [], profilesLoaded: false, profilesLoading: false,
@@ -91,7 +94,7 @@ function showToast(message) {
 function navigate(hash) { window.location.hash = hash; }
 function stationSlug(s) { return s.slug || slugifyStation(s.name, s.id); }
 function stationHash(s) { return '#/station/' + encodeURIComponent(stationSlug(s)); }
-function ownerHash(s) { return '#/owner/' + encodeURIComponent(stationSlug(s)); }
+function ownerHash(s) { return '#/' + encodeURIComponent(stationSlug(s)); }
 function fullHashUrl(hash) {
   return window.location.origin + window.location.pathname + window.location.search + hash;
 }
@@ -972,13 +975,14 @@ function renderOwner(ownerSlug) {
   if (s) {
     var fuels = ['petrol', 'diesel'].map(function (fuel) {
       return '<div class="owner-fuel"><h3>' + FUEL_LABELS[fuel] + '</h3>' +
-        '<label>الحالة<select data-owner-status="' + fuel + '">' +
-          statusOptions(s[fuel].status) + '</select></label>' +
-        '<div class="price-field"><label>السعر (ج.س/لتر)</label>' +
-        '<div class="price-row"><input type="number" min="0" inputmode="numeric" ' +
+        '<div class="field-group"><label for="ownerStatus-' + fuel + '">الحالة</label>' +
+        '<select id="ownerStatus-' + fuel + '" data-owner-status="' + fuel + '">' +
+          statusOptions(s[fuel].status) + '</select></div>' +
+        '<div class="field-group"><label for="ownerPrice-' + fuel + '">السعر (ج.س/لتر)</label>' +
+        '<div class="price-row"><input id="ownerPrice-' + fuel + '" type="number" min="0" inputmode="numeric" ' +
           'data-owner-price="' + fuel + '" value="' +
           (s[fuel].pricePerLitre != null ? s[fuel].pricePerLitre : '') + '" />' +
-        '<button type="button" class="secondary-btn" data-owner-save-price="' + fuel + '">حفظ السعر</button>' +
+        '<button type="button" class="secondary-btn price-save-btn" data-owner-save-price="' + fuel + '">حفظ السعر</button>' +
         '</div></div></div>';
     }).join('');
     body = '<section class="panel"><div class="panel-head"><h2>' + esc(s.name) + '</h2>' +
@@ -987,8 +991,9 @@ function renderOwner(ownerSlug) {
       ' • آخر تحديث: ' + esc(s.updatedAt) + '</p>' +
       (s.photoUrl ? '<img class="station-photo" src="' + esc(s.photoUrl) + '" alt="" />'
         : '<div class="photo-placeholder">ما في صورة للطرمبة لسه — أضف رابط صورة تحت</div>') +
-      '<label class="price-field">حالة التشغيل<select id="ownerOperating">' +
-        operatingOptions(s.operatingStatus) + '</select></label>' + fuels + '</section>' +
+      '<div class="field-group operating-group"><label for="ownerOperating">حالة التشغيل</label>' +
+        '<select id="ownerOperating">' + operatingOptions(s.operatingStatus) + '</select></div>' +
+      fuels + '</section>' +
       '<section class="panel"><h2>بيانات الطرمبة</h2><form class="form" id="ownerForm">' +
       '<label>ساعات العمل<input id="oHours" value="' + esc(s.hours) + '" placeholder="مثال: ٢٤ ساعة" /></label>' +
       '<label>رقم الهاتف<input id="oPhone" type="tel" value="' + esc(s.phone) + '" placeholder="09xxxxxxxx" /></label>' +
@@ -1110,7 +1115,7 @@ function renderAdmin() {
       ' • جاز: ' + STATUS_LABELS[s.diesel.status] + ' • ' + OPERATING_LABELS[s.operatingStatus] +
       ' • آخر تحديث: ' + esc(s.updatedAt) + '</p>' +
       '<p class="muted small">صاحب الطرمبة: ' + esc(ownerNameOf(s.ownerId)) +
-      ' • رابط صاحبها: <span dir="ltr">#/owner/' + esc(stationSlug(s)) + '</span></p></div>' +
+      ' • رابط صاحبها: <span dir="ltr">#/' + esc(stationSlug(s)) + '</span></p></div>' +
       '<div class="action-row small-actions">' +
       '<button type="button" class="text-btn" data-admin-open="' + esc(stationSlug(s)) + '">عرض</button>' +
       '<button type="button" class="text-btn" data-copy-owner-link="' + s.id + '">نسخ رابط صاحبها</button>' +
@@ -1157,9 +1162,17 @@ function renderAdmin() {
         ? '<option value="' + esc(e.ownerId) + '" selected>حساب مربوط (' +
           esc(String(e.ownerId).slice(0, 8)) + ')</option>' : '') +
       '</select></label>' +
+    '<div class="owner-account-box"><h3>حساب صاحب الطرمبة</h3>' +
+    '<p class="muted small">إنشاء الطرمبة وحساب صاحبها من الإدارة بس. لو صاحب الطرمبة ما عندو حساب، املأ اسمه وبريده وكلمة مرور من عندك واضغط الزر — بيتنشئ حسابه وبيتربط بالطرمبة دي، وانت بتفضل داخل بحساب الإدارة. بعدها ارسل ليهو رابط طرمبته القصير مع البريد وكلمة المرور. لو الحساب موجود أصلاً، اختره من قائمة «صاحب الطرمبة» فوق بدل إنشاء حساب جديد.</p>' +
+    field('اسم صاحب الطرمبة', 'fOwnerName', '', 'text', 'autocomplete="off"') +
+    field('بريد صاحب الطرمبة', 'fOwnerEmail', '', 'email', 'autocomplete="off" dir="ltr" placeholder="owner@example.com"') +
+    field('كلمة مرور صاحب الطرمبة', 'fOwnerPassword', '', 'password',
+      'autocomplete="new-password" placeholder="٦ حروف على الأقل"') +
+    '<button type="button" class="secondary-btn" id="createOwnerBtn">إنشاء حساب الصاحب وربطه</button>' +
+    '<p class="muted small" id="ownerAccountMsg" hidden></p></div>' +
     field('رابط الطرمبة (slug) — آخر الرابط', 'fSlug', e.slug, 'text',
       'placeholder="مثال: 1 — خليه فاضي ويتعمل رقم تلقائياً" dir="ltr"') +
-    (editing ? '<p class="muted small">رابط صاحب الطرمبة: <span dir="ltr">#/owner/' +
+    (editing ? '<p class="muted small">رابط صاحب الطرمبة: <span dir="ltr">#/' +
       esc(stationSlug(editing)) + '</span> — انسخه من زر «نسخ رابط صاحبها» في القائمة تحت وارسله لصاحبها، بيدخل بحسابه هو بس.</p>' : '') +
     '<label>حالة التشغيل<select id="fOperating">' +
       operatingOptions(editing ? e.operatingStatus : 'open') + '</select></label>' +
@@ -1311,6 +1324,66 @@ function renderAdmin() {
       initAdminPickMap(null);
     }, function () { showToast('ما قدرنا نحدد موقعك، اختر من الخريطة'); });
   });
+  document.getElementById('createOwnerBtn').addEventListener('click', async function () {
+    var btn = document.getElementById('createOwnerBtn');
+    var msg = document.getElementById('ownerAccountMsg');
+    var ownerName = document.getElementById('fOwnerName').value.trim();
+    var ownerEmail = document.getElementById('fOwnerEmail').value.trim().toLowerCase();
+    var ownerPassword = document.getElementById('fOwnerPassword').value;
+    function showMsg(text, isError) {
+      msg.textContent = text;
+      msg.hidden = false;
+      msg.classList.toggle('owner-account-error', !!isError);
+    }
+    if (!ownerName) return showMsg('اكتب اسم صاحب الطرمبة أول.', true);
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(ownerEmail)) {
+      return showMsg('اكتب بريد صحيح لصاحب الطرمبة.', true);
+    }
+    if (ownerEmail === ADMIN_EMAIL) {
+      return showMsg('ده بريد الإدارة الرئيسي، ما بينفع يكون حساب صاحب طرمبة. اكتب بريد صاحب الطرمبة نفسه.', true);
+    }
+    if (ownerPassword.length < 6) {
+      return showMsg('كلمة المرور لازم تكون ٦ حروف على الأقل.', true);
+    }
+    btn.disabled = true;
+    btn.textContent = 'بننشئ الحساب...';
+    try {
+      var created = await BatroliData.createOwnerAccount(ownerEmail, ownerPassword, ownerName);
+      // الحساب الجديد يظهر في قائمة أصحاب الطرمبات ويتختار طوالي،
+      // من غير إعادة رسم النموذج عشان بيانات الطرمبة المكتوبة ما تضيع
+      if (!state.profiles.find(function (pr) { return pr.id === created.userId; })) {
+        state.profiles.push({ id: created.userId, name: ownerName, role: 'owner' });
+      }
+      var select = document.getElementById('fOwner');
+      var option = select.querySelector('option[value="' + created.userId + '"]');
+      if (!option) {
+        option = document.createElement('option');
+        option.value = created.userId;
+        option.textContent = ownerName + ' — صاحب طرمبة (' + created.userId.slice(0, 8) + ')';
+        select.appendChild(option);
+      }
+      select.value = created.userId;
+      document.getElementById('fOwnerPassword').value = '';
+      var confirmNote = created.needsConfirmation
+        ? ' ملحوظة: تأكيد البريد مفعّل في Supabase، فصاحب الطرمبة لازم يأكد بريده من رسالة التأكيد قبل أول دخول — أو اقفل «Confirm email» من Supabase ثم Authentication عشان يدخل طوالي بكلمة المرور دي.'
+        : '';
+      if (editing) {
+        // طرمبة موجودة: الربط بيتحفظ في قاعدة البيانات طوالي
+        await BatroliData.setStationOwner(editing.id, created.userId);
+        editing.ownerId = created.userId;
+        await reloadStations();
+        showMsg('اتعمل حساب ' + ownerName + ' واتربط بـ' + editing.name + '. ارسل ليهو رابط طرمبته القصير مع البريد وكلمة المرور، وحيشوف طرمبته هو بس.' + confirmNote, false);
+        showToast('اتعمل حساب صاحب الطرمبة واتربط بيها');
+      } else {
+        showMsg('اتعمل حساب ' + ownerName + ' واتختار صاحباً للطرمبة. اضغط «إضافة الطرمبة» تحت عشان يتحفظ الربط، وبعدها انسخ رابط صاحبها من القائمة وارسله ليهو مع البريد وكلمة المرور.' + confirmNote, false);
+        showToast('اتعمل حساب صاحب الطرمبة');
+      }
+    } catch (e) {
+      showMsg(e.message, true);
+    }
+    btn.disabled = false;
+    btn.textContent = 'إنشاء حساب الصاحب وربطه';
+  });
   document.getElementById('adminForm').addEventListener('submit', async function (ev) {
     ev.preventDefault();
     var val = function (id) { return document.getElementById(id).value.trim(); };
@@ -1339,7 +1412,7 @@ function renderAdmin() {
       return fail('الرابط ده مستخدم لطرمبة تانية، اختر رابط مختلف.');
     }
     if (!slug) {
-      // من غير أسماء: رقم تلقائي ما مستخدم، زي #/owner/1 و#/owner/2
+      // من غير أسماء: رقم تلقائي ما مستخدم، زي #/1 و#/2
       if (editing && editing.slug) {
         slug = editing.slug;
       } else {
@@ -1398,18 +1471,16 @@ function initAdminPickMap(editing) {
 // ---------- تسجيل الدخول المخفي (#/login بس) ----------
 function renderLogin() {
   document.getElementById('page').innerHTML = '<main class="content">' +
-    pageHeadHtml('تسجيل الدخول') +
-    '<section class="panel"><h2>دخول الإدارة وأصحاب الطرمبات</h2>' +
+    pageHeadHtml('دخول صاحب الطرمبة') +
+    '<section class="panel"><h2>دخول أصحاب الطرمبات</h2>' +
     '<form class="form" id="loginForm">' +
-    '<label>الاسم (للحساب الجديد)<input id="lName" autocomplete="name" /></label>' +
     '<label>البريد الإلكتروني<input id="lEmail" type="email" required autocomplete="email" /></label>' +
     '<label>كلمة المرور<input id="lPassword" type="password" required autocomplete="current-password" /></label>' +
     '<p class="form-error" id="loginError" hidden></p>' +
     '<div class="action-row">' +
     '<button type="submit" class="search-btn action-main">تسجيل الدخول</button>' +
-    '<button type="button" class="secondary-btn" id="signupBtn">إنشاء حساب جديد</button>' +
     '</div></form>' +
-    '<p class="muted small">الزوار ما محتاجين حساب. الحساب الجديد بيكون صاحب طرمبة، والإدارة بتترقى من قاعدة البيانات.</p></section></main>';
+    '<p class="muted small">الزوار ما محتاجين حساب. صاحب الطرمبة بيدخل من هنا بالبريد وكلمة المرور العملتهم ليهو الإدارة، أو من رابط طرمبته المباشر زي <span dir="ltr">#/1</span>، وبعد الدخول بيشوف طرمبته هو بس. الحساب بيتنشئ من الإدارة بس — لو ما عندك حساب أو نسيت كلمة المرور، تواصل مع إدارة بترولي.</p></section></main>';
   bindBack();
   function fail(msg) {
     var e = document.getElementById('loginError');
@@ -1422,7 +1493,7 @@ function renderLogin() {
     var intended = null;
     try { intended = sessionStorage.getItem('batroli-intended'); } catch (e) {}
     try { sessionStorage.removeItem('batroli-intended'); } catch (e) {}
-    if (intended && intended.indexOf('#/owner') === 0) navigate(intended);
+    if (intended && intended !== '#/login' && intended !== '#/admin') navigate(intended);
     else navigate(state.profile && state.profile.role === 'admin' ? '#/admin' : '#/owner');
   }
   document.getElementById('loginForm').addEventListener('submit', async function (ev) {
@@ -1435,15 +1506,43 @@ function renderLogin() {
       await afterAuth();
     } catch (e) { fail(e.message); }
   });
-  document.getElementById('signupBtn').addEventListener('click', async function () {
-    var email = document.getElementById('lEmail').value.trim();
-    var password = document.getElementById('lPassword').value;
-    if (!email || password.length < 6) return fail('اكتب بريد صحيح وكلمة مرور ٦ حروف على الأقل.');
+}
+
+// ---------- دخول الإدارة (#/admin بس، بريد رئيسي واحد) ----------
+function renderAdminLogin() {
+  document.getElementById('page').innerHTML = '<main class="content">' +
+    pageHeadHtml('دخول الإدارة') +
+    '<section class="panel"><h2>مرحباً إدارة بترولي</h2>' +
+    '<p class="muted">دي صفحة دخول الإدارة بس. سجّل دخولك بالبريد الرئيسي عشان تدير الطرمبات.</p>' +
+    '<form class="form" id="adminLoginForm">' +
+    '<label>البريد الإلكتروني<input id="aEmail" type="email" value="' + ADMIN_EMAIL +
+    '" readonly autocomplete="email" dir="ltr" /></label>' +
+    '<label>كلمة المرور<input id="aPassword" type="password" required autocomplete="current-password" /></label>' +
+    '<p class="form-error" id="adminLoginError" hidden></p>' +
+    '<div class="action-row">' +
+    '<button type="submit" class="search-btn action-main">تسجيل الدخول</button>' +
+    '</div></form>' +
+    '<p class="muted small">الدخول ده للإدارة بس وبالبريد الرئيسي. صاحب الطرمبة بيدخل من رابط طرمبته زي <span dir="ltr">#/1</span> أو من <span dir="ltr">#/login</span>.</p></section></main>';
+  bindBack();
+  function fail(msg) {
+    var e = document.getElementById('adminLoginError');
+    e.textContent = msg; e.hidden = false;
+  }
+  document.getElementById('adminLoginForm').addEventListener('submit', async function (ev) {
+    ev.preventDefault();
     try {
-      var data = await BatroliData.signUp(email, password,
-        document.getElementById('lName').value.trim());
-      if (data.access_token) { showToast('اتعمل حسابك'); await afterAuth(); }
-      else fail('اتعمل الحساب. أكّد بريدك من رسالة التأكيد، وبعدها سجّل دخولك.');
+      await BatroliData.signIn(ADMIN_EMAIL, document.getElementById('aPassword').value);
+      state.profile = await BatroliData.getProfile();
+      if (!state.profile || state.profile.role !== 'admin') {
+        await BatroliData.signOut();
+        state.profile = null;
+        return fail('الحساب ده ما عندو صلاحية إدارة. الدخول هنا للإدارة بس.');
+      }
+      state.profilesLoaded = false;
+      await reloadStations();
+      showToast('أهلاً بيك');
+      navigate('#/admin');
+      render();
     } catch (e) { fail(e.message); }
   });
 }
@@ -1460,14 +1559,19 @@ function routeFromHash() {
   var hash = window.location.hash;
   var station = hash.match(/^#\/station\/(.+)$/);
   if (station) return { page: 'station', stationId: decodeURIComponent(station[1]) };
-  if (hash.startsWith('#/stations') || hash.startsWith('#/search')) return { page: 'stations' };
-  if (hash.startsWith('#/map')) return { page: 'map' };
-  if (hash.startsWith('#/about')) return { page: 'about' };
+  // كلمات محجوزة ليها صفحاتها، وما بتتاخد كرابط طرمبة
+  if (hash === '#/stations' || hash === '#/search') return { page: 'stations' };
+  if (hash === '#/map') return { page: 'map' };
+  if (hash === '#/about') return { page: 'about' };
   // الإدارة وصاحب الطرمبة: رابط مباشر بس، ما ظاهرين في الواجهة
-  if (hash.startsWith('#/login')) return { page: 'login' };
+  if (hash === '#/login') return { page: 'login' };
   var owner = hash.match(/^#\/owner(?:\/(.+))?$/);
   if (owner) return { page: 'owner', ownerSlug: owner[1] ? decodeURIComponent(owner[1]) : null };
-  if (hash.startsWith('#/admin')) return { page: 'admin' };
+  if (hash === '#/admin') return { page: 'admin' };
+  if (hash === '' || hash === '#' || hash === '#/') return { page: 'home' };
+  // رابط قصير لصاحب الطرمبة من غير كلمة owner: #/sopa أو #/1
+  var short = hash.match(/^#\/([^/]+)$/);
+  if (short) return { page: 'owner', ownerSlug: decodeURIComponent(short[1]) };
   return { page: 'home' };
 }
 function render() {
@@ -1478,6 +1582,9 @@ function render() {
     leafletMap.remove(); leafletMap = null;
   }
   renderDrawer(route.page);
+  if (route.page === 'admin' && !BatroliData.getSession()) {
+    renderAdminLogin(); return;
+  }
   if (route.page !== 'login' && state.loading) {
     document.getElementById('page').innerHTML = loadingHtml();
     return;
@@ -1487,16 +1594,16 @@ function render() {
     bindRetry();
     return;
   }
+  if (route.page === 'owner' && !BatroliData.getSession()) {
+    try { sessionStorage.setItem('batroli-intended', window.location.hash); } catch (e) {}
+    navigate('#/login'); return;
+  }
   if (route.page === 'admin' || route.page === 'owner') {
-    if (!BatroliData.getSession()) {
-      try { sessionStorage.setItem('batroli-intended', window.location.hash); } catch (e) {}
-      navigate('#/login'); return;
-    }
     if (!state.profile) {
       document.getElementById('page').innerHTML = loadingHtml();
       BatroliData.getProfile().then(function (profile) {
         state.profile = profile; render();
-      }).catch(function () { BatroliData.clearSession(); navigate('#/login'); });
+      }).catch(function () { BatroliData.clearSession(); state.profile = null; if (route.page === 'admin') renderAdminLogin(); else navigate('#/login'); });
       return;
     }
     if (route.page === 'admin' && state.profile.role !== 'admin') {
