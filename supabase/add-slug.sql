@@ -1,27 +1,26 @@
 -- ============================================================
--- بترولي | إضافة رابط خاص لكل طرمبة (slug)
+-- بترولي | رابط رقمي لكل طرمبة (slug)
 -- شغّل الملف ده مرة واحدة في Supabase SQL Editor.
--- آمن يتشغّل أكتر من مرة.
--- بعد التشغيل رابط كل طرمبة بيبقى آخره اسمها، مثال:
---   #/station/nile   و   #/owner/nile
+-- من غير أسماء: رابط كل طرمبة بيبقى رقم، مثال:
+--   #/station/1   و   #/owner/1
+-- تنبيه: التشغيل بيبدّل روابط الطرمبات الموجودة كلها لأرقام
+-- 1، 2، 3... بترتيب إضافتها.
 -- ============================================================
 
 alter table public.stations
   add column if not exists slug text;
 
--- تعبئة الروابط للطرمبات الموجودة (المزروعة للتجربة)
-update public.stations set slug = case
-  when name like '%الحاج يوسف%' then 'haj-yousif'
-  when name like '%أم درمان%' or name like '%ام درمان%' then 'omdurman'
-  when name like '%العمارات%' then 'amaraat'
-  when name like '%بحري%' then 'bahri'
-  when name like '%أركويت%' or name like '%اركويت%' then 'arkawit'
-  when name like '%الرياض%' then 'riyadh'
-  when name like '%النيل%' then 'nile'
-  when name like '%سوبا%' then 'soba'
-  else 'station-' || left(id::text, 8)
-end
-where slug is null or slug = '';
+-- تصفير الأول عشان ما يحصل تعارض مع فهرس عدم التكرار
+update public.stations set slug = null;
+
+-- ترقيم الطرمبات الموجودة
+update public.stations s
+set slug = numbered.rn::text
+from (
+  select id, row_number() over (order by created_at, id) as rn
+  from public.stations
+) numbered
+where s.id = numbered.id;
 
 -- كل طرمبة رابطها مختلف عن التانية
 create unique index if not exists stations_slug_unique_idx

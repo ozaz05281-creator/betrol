@@ -115,7 +115,7 @@ var STATUS_RANK = { available: 0, limited: 1, unconfirmed: 2, unavailable: 3 };
 // الإعدادات في js/config.js (رابط المشروع + المفتاح العام بس)
 // ============================================================
 
-// رابط الطرمبة: اسم إنجليزي قصير في آخر الرابط، مثال #/owner/nile
+// رابط الطرمبة: رقم أو اسم إنجليزي قصير في آخر الرابط، مثال #/owner/1
 function slugifyStation(name, id) {
   var known = [
     ['طرمبة الحاج يوسف','haj-yousif'], ['الحاج يوسف','haj-yousif'],
@@ -137,7 +137,7 @@ function slugifyStation(name, id) {
   var map = {'ا':'a','أ':'a','إ':'i','آ':'a','ب':'b','ت':'t','ث':'th','ج':'j','ح':'h','خ':'kh','د':'d','ذ':'z','ر':'r','ز':'z','س':'s','ش':'sh','ص':'s','ض':'d','ط':'t','ظ':'z','ع':'a','غ':'gh','ف':'f','ق':'q','ك':'k','ل':'l','م':'m','ن':'n','ه':'h','ة':'a','و':'w','ي':'y','ى':'a','ؤ':'w','ئ':'y','ء':'','٠':'0','١':'1','٢':'2','٣':'3','٤':'4','٥':'5','٦':'6','٧':'7','٨':'8','٩':'9'};
   text = text.split('').map(function (ch) { return map[ch] != null ? map[ch] : ch; }).join('');
   var slug = text.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').replace(/-{2,}/g, '-');
-  if (!slug || slug.length < 2) {
+  if (!slug) {
     var short = String(id || '').replace(/[^a-z0-9]/gi, '').slice(0, 8).toLowerCase();
     slug = 'station' + (short ? '-' + short : '');
   }
@@ -357,13 +357,13 @@ var BatroliData = {
   duplicateStation: async function (station) {
     var copy = normalizeStation(JSON.parse(JSON.stringify(station)));
     copy.id = ''; copy.name = station.name + ' (نسخة)'; copy.featured = false;
-    copy.slug = slugifyStation(station.name, station.id) + '-copy';
+    copy.slug = (station.slug || slugifyStation(station.name, station.id)) + '-copy';
     return BatroliData.saveStation(copy, true);
   },
   seedDemo: async function () {
     for (var i = 0; i < DEMO_STATIONS.length; i++) {
       var s = normalizeStation(JSON.parse(JSON.stringify(DEMO_STATIONS[i])));
-      s.id = ''; s.ownerId = ''; s.slug = DEMO_STATIONS[i].id;
+      s.id = ''; s.ownerId = ''; s.slug = String(i + 1);
       await BatroliData.saveStation(s, true);
     }
   },

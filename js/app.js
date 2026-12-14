@@ -1158,7 +1158,7 @@ function renderAdmin() {
           esc(String(e.ownerId).slice(0, 8)) + ')</option>' : '') +
       '</select></label>' +
     field('رابط الطرمبة (slug) — آخر الرابط', 'fSlug', e.slug, 'text',
-      'placeholder="مثال: nile — خليه فاضي ويتعمل من الاسم" dir="ltr"') +
+      'placeholder="مثال: 1 — خليه فاضي ويتعمل رقم تلقائياً" dir="ltr"') +
     (editing ? '<p class="muted small">رابط صاحب الطرمبة: <span dir="ltr">#/owner/' +
       esc(stationSlug(editing)) + '</span> — انسخه من زر «نسخ رابط صاحبها» في القائمة تحت وارسله لصاحبها، بيدخل بحسابه هو بس.</p>' : '') +
     '<label>حالة التشغيل<select id="fOperating">' +
@@ -1338,6 +1338,17 @@ function renderAdmin() {
     })) {
       return fail('الرابط ده مستخدم لطرمبة تانية، اختر رابط مختلف.');
     }
+    if (!slug) {
+      // من غير أسماء: رقم تلقائي ما مستخدم، زي #/owner/1 و#/owner/2
+      if (editing && editing.slug) {
+        slug = editing.slug;
+      } else {
+        var used = state.stations.map(function (x) { return stationSlug(x); });
+        var n = 1;
+        while (used.indexOf(String(n)) !== -1) n++;
+        slug = String(n);
+      }
+    }
     var station = {
       id: editing ? editing.id : '',
       name: name, area: area, city: city, address: val('fAddress') || area,
@@ -1350,7 +1361,7 @@ function renderAdmin() {
       services: val('fServices').split(/[،,]/).map(function (x) { return x.trim(); }).filter(Boolean),
       phone: val('fPhone'), whatsapp: val('fWhatsapp'), photoUrl: val('fPhoto'),
       featured: document.getElementById('fFeatured').checked,
-      ownerId: ownerId, slug: slug || slugifyStation(name, editing ? editing.id : '')
+      ownerId: ownerId, slug: slug
     };
     try {
       await BatroliData.saveStation(station, !editing);
